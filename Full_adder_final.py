@@ -29,7 +29,7 @@ def run_mumax3(script, name, verbose=False):
 
     #fields = read_mumax3_ovffiles(outputdir)
 
-    return table_pandas , table_text #, fields
+    return table_pandas, table_text  #, fields
 
 
 def read_mumax3_table_text(filename):
@@ -49,6 +49,137 @@ def read_mumax3_table(filename):
     return table
 
 
+def getphases_columns(table, t_start, t_end, sensor_columns, frequency):
+    t = table["t"].to_numpy()
+    mask = (t >= t_start) & (t <= t_end)
+    t = t[mask]
+    omega = 2 * np.pi * frequency
+    tau = t - t[0]
+    matrix = np.column_stack([
+        np.cos(omega * tau),
+        np.sin(omega * tau),
+        np.ones_like(tau)
+    ])
+    phases = []
+    for column in sensor_columns:
+        signal = table[column].to_numpy()[mask]
+        a, b, c = np.linalg.lstsq(matrix, signal, rcond=None)[0]
+        phases.append(np.arctan2(-b, a))
+    return phases
+
+
+def get_wavelength(frequency, sensor_positions, sensor_columns, t_start, t_end, eta):
+    table = run_mumax3_getwavelength(frequency, eta)
+    phases = np.array(getphases_columns(table, t_start, t_end, sensor_columns, frequency))
+    x = np.array(sensor_positions)
+    order = np.argsort(x)
+    x = x[order]
+    phases = phases[order]
+    phases = np.unwrap(phases)
+    k_values = - np.diff(phases) / np.diff(x)
+    k = np.average(k_values, weights=np.diff(x))
+    wavelength = 2 * np.pi / abs(k)
+    return wavelength
+
+
+def run_mumax3_getwavelength(frequency, eta):
+    script = f"""
+frequency := {frequency}
+width := 40e-9
+B0 := 4e-3
+Msat = 1.1e6
+Aex = 18.5e-12
+alpha = 0.004
+Ku1 = 8.3e5
+AnisU = vector(0, 0, 1)
+eta := {eta}
+etaamp := 1/(sqrt(1+eta*eta))
+alpha_0 := 0.004
+alpha_max := 0.75
+delta_alpha := alpha_max - alpha_0
+
+cellsizex := 2.5e-9
+cellsizey := 2.5e-9
+absorber_width := 180e-9 / 4
+sensor_width := 5e-9
+generator_w := 30e-9
+length := 512 * cellsizex / 2
+setgridsize(512, floor(width/cellsizey), 1)
+setcellsize(cellsizex, cellsizey, 1e-9)
+
+AbsorberL1 := rect(absorber_width, width).transl(length - 3.5 * absorber_width,0,0)
+AbsorberL2 := rect(absorber_width, width).transl(length - 2.5 * absorber_width,0,0)
+AbsorberL3 := rect(absorber_width, width).transl(length - 1.5 * absorber_width,0,0)
+AbsorberL4 := rect(absorber_width, width).transl(length - 0.5 * absorber_width,0,0)
+AbsorberL := AbsorberL1.Add(AbsorberL2).Add(AbsorberL3).Add(AbsorberL4)
+
+AbsorberR1 := rect(absorber_width, width).transl(-1 * length  + 3.5*absorber_width,0,0)
+AbsorberR2 := rect(absorber_width, width).transl(-1 * length  + 2.5*absorber_width,0,0)
+AbsorberR3 := rect(absorber_width, width).transl(-1 * length  + 1.5*absorber_width,0,0)
+AbsorberR4 := rect(absorber_width, width).transl(-1 * length  + 0.5*absorber_width,0,0)
+AbsorberR := AbsorberR1.Add(AbsorberR2).Add(AbsorberR3).Add(AbsorberR4)
+
+Generator := rect(generator_w, width).transl(length-4*absorber_width-50e-9,0,0)
+Sensor1 := rect(sensor_width, width)
+Sensor2 := rect(sensor_width, width).transl(50e-9,0,0)
+Sensor3 := rect(sensor_width, width).transl(100e-9,0,0)
+
+DefRegion(1, Generator)
+DefRegion(2, Sensor1)
+DefRegion(3, Sensor2)
+DefRegion(4, Sensor3)
+
+DefRegion(5, AbsorberL1)
+DefRegion(6, AbsorberL2)
+DefRegion(7, AbsorberL3)
+DefRegion(8, AbsorberL4)
+
+DefRegion(9, AbsorberR1)
+DefRegion(10, AbsorberR2)
+DefRegion(11, AbsorberR3)
+DefRegion(12, AbsorberR4)
+
+alpha.SetRegion(5, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
+alpha.SetRegion(6, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
+alpha.SetRegion(7, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
+alpha.SetRegion(8, alpha_max)
+
+alpha.SetRegion(9, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
+alpha.SetRegion(10, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
+alpha.SetRegion(11, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
+alpha.SetRegion(12, alpha_max)
+
+m = uniform(0,0,1)
+relax()
+
+B_ext.SetRegion(1, vector(etaamp * B0 * sin(2*pi*frequency*t), -eta * etaamp * B0 * cos(2*pi*frequency*t), 0))
+
+mxG := m.Comp(0).Region(1)
+myG := m.Comp(1).Region(1)
+mxS1 := m.Comp(0).Region(2)
+myS1 := m.Comp(1).Region(2)
+mxS2 := m.Comp(0).Region(3)
+myS2 := m.Comp(1).Region(3)
+mxS3 := m.Comp(0).Region(4)
+myS3 := m.Comp(1).Region(4)
+
+Tableaddvar(mxS1.Average(), "mxS1", "")
+Tableaddvar(myS1.Average(), "myS1", "")
+Tableaddvar(mxS2.Average(), "mxS2", "")
+Tableaddvar(myS2.Average(), "myS2", "")
+Tableaddvar(mxS3.Average(), "mxS3", "")
+Tableaddvar(myS3.Average(), "myS3", "")
+Tableaddvar(hypot(mxG.Average(), myG.Average()), "ampG", "")
+Tableaddvar(hypot(mxS1.Average(), myS1.Average()), "ampS1", "")
+Tableaddvar(hypot(mxS2.Average(), myS2.Average()), "ampS2", "")
+Tableaddvar(hypot(mxS3.Average(), myS3.Average()), "ampS3", "")
+tableautosave(5e-13)
+
+run(3e-9)"""
+    table_p, _ = run_mumax3(script, "wavelength_calc", verbose=False)
+    return table_p
+
+
 def compute_adder(name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi):
     script = f"""
 B0 := 4e-3
@@ -65,7 +196,7 @@ alpha_max := 0.75
 theta := 25.84*pi/180
 wavelength := {wavelength}
 frequency := {frequency}
-width := 0.75 * wavelength
+width := 40e-9
 d1 := 6 * wavelength
 d2 := 16 * wavelength
 d3 := 9 * wavelength
@@ -235,6 +366,8 @@ mxY:= m.Comp(0).Region(2)
 myY:= m.Comp(1).Region(2)
 mxCi:= m.Comp(0).Region(3)
 myCi:= m.Comp(1).Region(3)
+mxI := m.Comp(0).Region(5)
+myI := m.Comp(1).Region(5)
 
 B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1), -eta * etaamp * B0 * cos(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1),0))
 
@@ -246,6 +379,7 @@ TableAddVar(sqrt((Sum(Mul(mxO,mxO)) + Sum(Mul(myO,myO)))/sensorsize),"amplitudeO
 TableAddVar(sqrt((Sum(Mul(mxS,mxS)) + Sum(Mul(myS,myS)))/sensorsize),"amplitudeS","")
 TableAddVar(sqrt((Sum(Mul(mxX,mxX)) + Sum(Mul(myX,myX)))/inputsize),"amplitudeX","")
 TableAddVar(sqrt((Sum(Mul(mxY,mxY)) + Sum(Mul(myY,myY)))/inputsize),"amplitudeY","")
+TableAddVar(sqrt((Sum(Mul(mxI,mxI)) + Sum(Mul(myI,myI)))/inputsize),"amplitudeI","")
 TableAddVar(sqrt((Sum(Mul(mxCi,mxCi)) + Sum(Mul(myCi,myCi)))/inputsize),"amplitudeCi","")
 TableAddVar(Sum(mxCo)/sensorsize, "mxCo", "")
 TableAddVar(Sum(myCo)/sensorsize, "myCo", "")
@@ -253,6 +387,7 @@ TableAddVar(hypot(mxO.Average(), myO.Average()), "ampOcoh", "")
 TableAddVar(hypot(mxS.Average(), myS.Average()), "ampScoh", "")
 TableAddVar(hypot(mxX.Average(), myX.Average()), "ampXcoh", "")
 TableAddVar(hypot(mxY.Average(), myY.Average()), "ampYcoh", "")
+TableAddVar(hypot(mxI.Average(), myI.Average()), "ampIcoh", "")
 TableAddVar(hypot(mxCi.Average(), myCi.Average()), "ampCicoh", "")
 Tableautosave(1e-12)
 //Autosave(m, 1e-12)
@@ -304,6 +439,7 @@ def plot_and_save(out_folder, table_number, sim_number, frequency, eta):
     plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeS"], label="Sum")
     plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeX"], label="X")
     plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeY"], label="Y")
+    plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeI"], label="I")
     plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeCi"], label="Carry-In")
 
     plt.xlabel("Time (ns)")
@@ -329,7 +465,7 @@ alpha_max := 0.75
 theta := 25.84*pi/180
 wavelength := {wavelength}
 frequency := {frequency}
-width := 0.75 * wavelength
+width := 40e-9
 d1 := 6 * wavelength
 d2 := 16 * wavelength
 d3 := 9 * wavelength
@@ -499,6 +635,8 @@ mxY:= m.Comp(0).Region(2)
 myY:= m.Comp(1).Region(2)
 mxCi:= m.Comp(0).Region(3)
 myCi:= m.Comp(1).Region(3)
+mxI := m.Comp(0).Region(5)
+myI := m.Comp(1).Region(5)
 
 B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1), -eta * etaamp * B0 * cos(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1),0))
 
@@ -510,6 +648,7 @@ TableAddVar(sqrt((Sum(Mul(mxO,mxO)) + Sum(Mul(myO,myO)))/sensorsize),"amplitudeO
 TableAddVar(sqrt((Sum(Mul(mxS,mxS)) + Sum(Mul(myS,myS)))/sensorsize),"amplitudeS","")
 TableAddVar(sqrt((Sum(Mul(mxX,mxX)) + Sum(Mul(myX,myX)))/inputsize),"amplitudeX","")
 TableAddVar(sqrt((Sum(Mul(mxY,mxY)) + Sum(Mul(myY,myY)))/inputsize),"amplitudeY","")
+TableAddVar(sqrt((Sum(Mul(mxI,mxI)) + Sum(Mul(myI,myI)))/inputsize),"amplitudeI","")
 TableAddVar(sqrt((Sum(Mul(mxCi,mxCi)) + Sum(Mul(myCi,myCi)))/inputsize),"amplitudeCi","")
 TableAddVar(Sum(mxCo)/sensorsize, "mxCo", "")
 TableAddVar(Sum(myCo)/sensorsize, "myCo", "")
@@ -517,6 +656,7 @@ TableAddVar(hypot(mxO.Average(), myO.Average()), "ampOcoh", "")
 TableAddVar(hypot(mxS.Average(), myS.Average()), "ampScoh", "")
 TableAddVar(hypot(mxX.Average(), myX.Average()), "ampXcoh", "")
 TableAddVar(hypot(mxY.Average(), myY.Average()), "ampYcoh", "")
+TableAddVar(hypot(mxI.Average(), myI.Average()), "ampIcoh", "")
 TableAddVar(hypot(mxCi.Average(), myCi.Average()), "ampCicoh", "")
 Tableautosave(1e-12)
 //Autosave(m, 1e-12)
@@ -543,7 +683,7 @@ alpha_max := 0.75
 theta := 25.84*pi/180
 wavelength := {wavelength}
 frequency := {frequency}
-width := 0.75 * wavelength
+width := 40e-9
 d1 := 6 * wavelength
 d2 := 16 * wavelength
 d3 := 9 * wavelength
@@ -678,15 +818,13 @@ def get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name):
 def compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, inX, inY, inCi):
     table = compute_adder(folder_name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi)
     table_number = str(inX) + str(inY) + str(inCi)
-    #table_file = open(mumax3_output_path(folder_name), "r")
-    #table = table_file.read()
     write_table_to_folder(table, folder_name, sim_number, table_number, frequency, eta)
     plot_and_save(folder_name, table_number, sim_number, frequency, eta)
 
 
 def run_simulation(folder_name, frequency, wavelength, eta, sim_number):
     thresholdOI = get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name)
-    print(thresholdOI)
+    print("thresholdOI =",thresholdOI)
     compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 0)
     compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 0)
     compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 0)
@@ -705,11 +843,13 @@ def sim_number_increment(folder_name):
     out_sim_file.write(str(sim_number_int + 1))
 
 
-frequency = 7e9
-wavelength = 60e-9
+frequency = 9e9
 eta = 1
 sim_file_in = open("./Full_adder_final.tables/sim_number_save.txt", "r")
 sim_number = sim_file_in.read()
+
+wavelength = get_wavelength(frequency, [0, 50e-9, 100e-9], ["mxS1", "mxS2", "mxS3"], 1e-9, 3e-9, eta)
+print("wavelength =", wavelength)
 
 run_simulation("Full_adder_final", frequency, wavelength, eta, sim_number)
 
