@@ -68,8 +68,7 @@ def getphases_columns(table, t_start, t_end, sensor_columns, frequency):
     return phases
 
 
-def get_wavelength(frequency, sensor_positions, sensor_columns, t_start, t_end, eta):
-    table = run_mumax3_getwavelength(frequency, eta)
+def get_wavelength(table, frequency, sensor_positions, sensor_columns, t_start, t_end):
     phases = np.array(getphases_columns(table, t_start, t_end, sensor_columns, frequency))
     x = np.array(sensor_positions)
     order = np.argsort(x)
@@ -82,10 +81,19 @@ def get_wavelength(frequency, sensor_positions, sensor_columns, t_start, t_end, 
     return wavelength
 
 
-def run_mumax3_getwavelength(frequency, eta):
+def getwavelength(frequency, eta, sensor_positions, width):
+    table_pandas = run_mumax3_getwavelength(frequency, eta, sensor_positions, width)
+    wav = get_wavelength(table_pandas, frequency, sensor_positions, ["mxS1", "mxS2", "mxS3"], 1e-9, 3e-9)
+    return wav
+
+
+def run_mumax3_getwavelength(frequency, eta, sensor_positions, width):
+    sensor_1 = sensor_positions[0]
+    sensor_2 = sensor_positions[1]
+    sensor_3 = sensor_positions[2]
     script = f"""
 frequency := {frequency}
-width := 40e-9
+width := {width}
 B0 := 4e-3
 Msat = 1.1e6
 Aex = 18.5e-12
@@ -120,9 +128,9 @@ AbsorberR4 := rect(absorber_width, width).transl(-1 * length  + 0.5*absorber_wid
 AbsorberR := AbsorberR1.Add(AbsorberR2).Add(AbsorberR3).Add(AbsorberR4)
 
 Generator := rect(generator_w, width).transl(length-4*absorber_width-50e-9,0,0)
-Sensor1 := rect(sensor_width, width)
-Sensor2 := rect(sensor_width, width).transl(50e-9,0,0)
-Sensor3 := rect(sensor_width, width).transl(100e-9,0,0)
+Sensor1 := rect(sensor_width, width).transl({sensor_1},0,0)
+Sensor2 := rect(sensor_width, width).transl({sensor_2},0,0)
+Sensor3 := rect(sensor_width, width).transl({sensor_3},0,0)
 
 DefRegion(1, Generator)
 DefRegion(2, Sensor1)
@@ -419,7 +427,7 @@ def mumax3_output_path(out_folder):
     return "./" + out_folder + ".out/table.txt"
 
 
-def output_path_text(out_folder, table_number, sim_number):
+def output_path_text(out_folder, table_number, sim_number, frequency, eta):
     path = "./" + out_folder + ".tables/sim" + sim_number + f"/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_" + table_number + ".txt"
     return path
 
@@ -430,7 +438,7 @@ def output_path_fig(out_folder, table_number, sim_number, frequency, eta):
 
 
 def plot_and_save(out_folder, table_number, sim_number, frequency, eta):
-    table_adder = read_mumax3_table(output_path_text(out_folder, table_number, sim_number))
+    table_adder = read_mumax3_table(output_path_text(out_folder, table_number, sim_number, frequency, eta))
 
     plt.figure()
 
@@ -822,7 +830,11 @@ def compute_table(folder_name, sim_number, frequency, wavelength, eta, threshold
     plot_and_save(folder_name, table_number, sim_number, frequency, eta)
 
 
-def run_simulation(folder_name, frequency, wavelength, eta, sim_number):
+def run_simulation(folder_name, frequency, eta, sensor_positions, width):
+    sim_file_in = open("./Full_adder_final.tables/sim_number_save.txt", "r")
+    sim_number = sim_file_in.read()
+    wavelength = getwavelength(frequency, eta, sensor_positions, width)
+    print("wavelength =", wavelength)
     thresholdOI = get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name)
     print("thresholdOI =",thresholdOI)
     compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 0)
@@ -843,29 +855,11 @@ def sim_number_increment(folder_name):
     out_sim_file.write(str(sim_number_int + 1))
 
 
-frequency = 9e9
 eta = 1
-sim_file_in = open("./Full_adder_final.tables/sim_number_save.txt", "r")
-sim_number = sim_file_in.read()
+sensor_positions = [0, 30e-9, 60e-9]
+#deltax < lambda/2
+width = 40e-9
 
-wavelength = get_wavelength(frequency, [0, 50e-9, 100e-9], ["mxS1", "mxS2", "mxS3"], 1e-9, 3e-9, eta)
-print("wavelength =", wavelength)
 
-run_simulation("Full_adder_final", frequency, wavelength, eta, sim_number)
-
-#print(table_adder)
-
-#plt.figure()
-
-#nanosecond = 1e-9
-#plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeO"], label="O")
-#plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeS"], label="Sum")
-#plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeX"], label="X")
-#plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeY"], label="Y")
-#plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeCi"], label="Carry-In")
-
-#plt.xlabel("Time (ns)")
-#plt.ylabel("Amplitude")
-#plt.legend()
-
-#plt.show()
+run_simulation("Full_adder_final", 11e9, eta, sensor_positions, width)
+run_simulation("Full_adder_final", 10.5e9, eta, sensor_positions, width)
