@@ -67,6 +67,20 @@ def getphases_columns(table, t_start, t_end, sensor_columns, frequency):
         phases.append(np.arctan2(-b, a))
     return phases
 
+def getphase1(table, t_start, t_end, sensor_column, frequency):
+    t = table["t"].to_numpy()
+    mask = (t >= t_start) & (t <= t_end)
+    t = t[mask]
+    omega = 2 * np.pi * frequency
+    tau = t - t[0]
+    matrix = np.column_stack([
+        np.cos(omega * tau),
+        np.sin(omega * tau),
+        np.ones_like(tau)
+    ])
+    signal = table[sensor_column].to_numpy()[mask]
+    a, b, c = np.linalg.lstsq(matrix, signal, rcond=None)[0]
+    return np.arctan2(-b, a)
 
 def get_wavelength(table, frequency, sensor_positions, sensor_columns, t_start, t_end):
     phases = np.array(getphases_columns(table, t_start, t_end, sensor_columns, frequency))
@@ -81,13 +95,13 @@ def get_wavelength(table, frequency, sensor_positions, sensor_columns, t_start, 
     return wavelength
 
 
-def getwavelength(frequency, eta, sensor_positions, width):
-    table_pandas = run_mumax3_getwavelength(frequency, eta, sensor_positions, width)
-    wav = get_wavelength(table_pandas, frequency, sensor_positions, ["mxS1", "mxS2", "mxS3"], 1e-9, 3e-9)
+def getwavelength(frequency, eta, sensor_positions, width, cellsize, t_start, t_end):
+    table_pandas = run_mumax3_getwavelength(frequency, eta, sensor_positions, width, cellsize)
+    wav = get_wavelength(table_pandas, frequency, sensor_positions, ["mxS1", "mxS2", "mxS3"], t_start, t_end)
     return wav
 
 
-def run_mumax3_getwavelength(frequency, eta, sensor_positions, width):
+def run_mumax3_getwavelength(frequency, eta, sensor_positions, width, cellsize):
     sensor_1 = sensor_positions[0]
     sensor_2 = sensor_positions[1]
     sensor_3 = sensor_positions[2]
@@ -113,7 +127,7 @@ sensor_width := 5e-9
 generator_w := 30e-9
 length := 512 * cellsizex / 2
 setgridsize(512, floor(width/cellsizey), 1)
-setcellsize(cellsizex, cellsizey, 1e-9)
+setcellsize({cellsize}, {cellsize}, 1e-9)
 
 AbsorberL1 := rect(absorber_width, width).transl(length - 3.5 * absorber_width,0,0)
 AbsorberL2 := rect(absorber_width, width).transl(length - 2.5 * absorber_width,0,0)
@@ -188,7 +202,7 @@ run(3e-9)"""
     return table_p
 
 
-def compute_adder(name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi):
+def compute_adder(name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi, cellsize):
     script = f"""
 B0 := 4e-3
 Msat = 1.1e6
@@ -220,12 +234,14 @@ deltax := -0.5 * width * sin(theta)
 deltay := -0.5 * width * cos(theta) + 0.5 * width
 deltaxabs := 0.5 * absorberwidth * cos(theta)
 deltayabs := 0.5 * absorberwidth * sin(theta)
+deltat := 5e-10
+t_switch := 5e-9
     
 cellsizex := 2.5e-9
 cellsizey := 2.5e-9
 xmaxsize := 2*x1+d5+d4+10*cellsizex
 ymaxsize := 2*h2 + 10*cellsizey
-setcellsize(cellsizex, cellsizey, 1e-9)
+setcellsize({cellsize}, {cellsize}, 1e-9)
 setgridsize(1536,768,1)
 
 thresholdOI := {thresholdOI}
@@ -377,7 +393,10 @@ myCi:= m.Comp(1).Region(3)
 mxI := m.Comp(0).Region(5)
 myI := m.Comp(1).Region(5)
 
-B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1), -eta * etaamp * B0 * cos(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1),0))
+//(1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))
+
+//B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t + pi*(1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))), -eta * etaamp * B0 * cos(2*pi*frequency*t + pi * (1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))),0))
+B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t+phaseI), -eta * etaamp * B0 * cos(2*pi*frequency*t+phaseI),0))
 
 TableAdd(m.Region(4))
 TableAdd(m.Region(7))
@@ -400,10 +419,19 @@ TableAddVar(hypot(mxCi.Average(), myCi.Average()), "ampCicoh", "")
 Tableautosave(1e-12)
 //Autosave(m, 1e-12)
 
-run(4e-9)"""
-    _, table = run_mumax3(script, name, verbose=False)
 
-    return table
+runwhile(thresholdOI >= hypot(mxO.Average(), myO.Average()) && t < 4e-9)
+
+if thresholdOI <= hypot(mxO.Average(), myO.Average()) {{
+	phaseI = pi
+	t_switch := t
+	
+	B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t + pi*(1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))), -eta * etaamp * B0 * cos(2*pi*frequency*t + pi * (1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))),0))
+	run(4e-9 - t_switch)
+}}else{{}}"""
+    table_pa, table_txt = run_mumax3(script, name, verbose=False)
+
+    return table_pa, table_txt
 
 
 #(X, Y, Ci)
@@ -417,8 +445,8 @@ def write_to_folder(name, folder_name, folder_name_out):
     output_file.write(table)
 
 
-def write_table_to_folder(table, folder_name, sim_number, table_number, frequency, eta):
-    output_path = "./" + folder_name + ".tables/sim" + sim_number + f"/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_" + table_number + ".txt"
+def write_table_to_folder(table, folder_name, sim_number, table_number, frequency, eta, cellsize):
+    output_path = "./" + folder_name + ".tables/sim" + sim_number + f"/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_cs{cellsize/1e-9:.2f}nm_" + table_number + ".txt"
     output_file = open(output_path, "w")
     output_file.write(table)
 
@@ -427,18 +455,18 @@ def mumax3_output_path(out_folder):
     return "./" + out_folder + ".out/table.txt"
 
 
-def output_path_text(out_folder, table_number, sim_number, frequency, eta):
-    path = "./" + out_folder + ".tables/sim" + sim_number + f"/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_" + table_number + ".txt"
+def output_path_text(out_folder, table_number, sim_number, frequency, eta, cellsize):
+    path = "./" + out_folder + ".tables/sim" + sim_number + f"/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_cs{cellsize/1e-9:.2f}nm_" + table_number + ".txt"
     return path
 
 
-def output_path_fig(out_folder, table_number, sim_number, frequency, eta):
-    path = "./" + out_folder + ".tables/sim" + sim_number + f"/figure_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_" + table_number + ".png"
+def output_path_fig(out_folder, table_number, sim_number, frequency, eta, cellsize):
+    path = "./" + out_folder + ".tables/sim" + sim_number + f"/figure_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_cs{cellsize/1e-9:.2f}nm_" + table_number + ".png"
     return path
 
 
-def plot_and_save(out_folder, table_number, sim_number, frequency, eta):
-    table_adder = read_mumax3_table(output_path_text(out_folder, table_number, sim_number, frequency, eta))
+def plot_and_save(out_folder, table_number, sim_number, frequency, eta, cellsize):
+    table_adder = read_mumax3_table(output_path_text(out_folder, table_number, sim_number, frequency, eta, cellsize))
 
     plt.figure()
 
@@ -454,10 +482,10 @@ def plot_and_save(out_folder, table_number, sim_number, frequency, eta):
     plt.ylabel("Amplitude")
     plt.legend()
 
-    plt.savefig(output_path_fig(out_folder, table_number, sim_number, frequency, eta), dpi=300, bbox_inches="tight")
+    plt.savefig(output_path_fig(out_folder, table_number, sim_number, frequency, eta, cellsize), dpi=300, bbox_inches="tight")
 
 
-def save_data(folder_name, sim_number, eta, wavelength, frequency, thresholdOI):
+def save_data(folder_name, sim_number, eta, wavelength, frequency, thresholdOI, cellsize):
     data = f"""
 B0 := 4e-3
 Msat = 1.1e6
@@ -489,12 +517,14 @@ deltax := -0.5 * width * sin(theta)
 deltay := -0.5 * width * cos(theta) + 0.5 * width
 deltaxabs := 0.5 * absorberwidth * cos(theta)
 deltayabs := 0.5 * absorberwidth * sin(theta)
+deltat := 5e-10
+t_switch := 5e-9
     
 cellsizex := 2.5e-9
 cellsizey := 2.5e-9
 xmaxsize := 2*x1+d5+d4+10*cellsizex
 ymaxsize := 2*h2 + 10*cellsizey
-setcellsize(cellsizex, cellsizey, 1e-9)
+setcellsize({cellsize}, {cellsize}, 1e-9)
 setgridsize(1536,768,1)
 
 thresholdOI := {thresholdOI}
@@ -646,7 +676,10 @@ myCi:= m.Comp(1).Region(3)
 mxI := m.Comp(0).Region(5)
 myI := m.Comp(1).Region(5)
 
-B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1), -eta * etaamp * B0 * cos(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1),0))
+//(1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))
+
+//B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t + pi*(1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))), -eta * etaamp * B0 * cos(2*pi*frequency*t + pi * (1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))),0))
+B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t+phaseI), -eta * etaamp * B0 * cos(2*pi*frequency*t+phaseI),0))
 
 TableAdd(m.Region(4))
 TableAdd(m.Region(7))
@@ -669,13 +702,22 @@ TableAddVar(hypot(mxCi.Average(), myCi.Average()), "ampCicoh", "")
 Tableautosave(1e-12)
 //Autosave(m, 1e-12)
 
-run(4e-9)
+
+runwhile(thresholdOI >= hypot(mxO.Average(), myO.Average()) && t < 4e-9)
+
+if thresholdOI <= hypot(mxO.Average(), myO.Average()) {{
+	phaseI = pi
+	t_switch := t
+	
+	B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t + pi*(1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))), -eta * etaamp * B0 * cos(2*pi*frequency*t + pi * (1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))),0))
+	run(4e-9 - t_switch)
+}}else{{}}
     """
     out_file = open("./" + folder_name + ".tables/sim" + sim_number + "/data.txt", "w")
     out_file.write(data)
 
 
-def compute_inner_xor(wavelength, frequency, eta, name, inX, inY):
+def compute_inner_xor(wavelength, frequency, eta, name, inX, inY, cellsize):
     script = f"""
 B0 := 4e-3
 Msat = 1.1e6
@@ -706,11 +748,11 @@ absorberwidth := 0.75 * wavelength
 deltax := -0.5 * width * sin(theta)
 deltay := -0.5 * width * cos(theta) + 0.5 * width
 
-cellsizex := 2.5e-9
-cellsizey := 2.5e-9
+cellsizex := {cellsize}
+cellsizey := {cellsize}
 xmaxsize := 2*x1+d5+d4+10*cellsizex
 ymaxsize := 2*h2 + 10*cellsizey
-setcellsize(cellsizex, cellsizey, 1e-9)
+setcellsize({cellsize}, {cellsize}, 1e-9)
 setgridsize(768,384,1)
 
 inX := 1
@@ -811,39 +853,58 @@ run(2e-9)
     return table_pandas, table_text
 
 
-def get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name):
+def get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name, cellsize):
     name = "inner_xor"
-    table_00_pandas, table_00_text = compute_inner_xor(wavelength, frequency, eta, name, 0, 0)
-    table_10_pandas, table_10_text = compute_inner_xor(wavelength, frequency, eta, name, 1, 0)
+    table_00_pandas, table_00_text = compute_inner_xor(wavelength, frequency, eta, name, 0, 0, cellsize)
+    table_10_pandas, table_10_text = compute_inner_xor(wavelength, frequency, eta, name, 1, 0, cellsize)
     maximum = table_00_pandas["ampOcoh"].max()
     minimum = table_10_pandas["ampOcoh"].max()
     threshold = 0.5 * (maximum + minimum)
-    write_table_to_folder(table_00_text, folder_name, sim_number, "00xor", frequency, eta)
-    write_table_to_folder(table_10_text, folder_name, sim_number, "10xor", frequency, eta)
+    write_table_to_folder(table_00_text, folder_name, sim_number, "00xor", frequency, eta, cellsize)
+    write_table_to_folder(table_10_text, folder_name, sim_number, "10xor", frequency, eta, cellsize)
     return threshold
 
 
-def compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, inX, inY, inCi):
-    table = compute_adder(folder_name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi)
+def compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, inX, inY, inCi, cellsize, t_start, t_end):
+    tablep, tabletxt = compute_adder(folder_name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi, cellsize)
     table_number = str(inX) + str(inY) + str(inCi)
-    write_table_to_folder(table, folder_name, sim_number, table_number, frequency, eta)
-    plot_and_save(folder_name, table_number, sim_number, frequency, eta)
+    write_table_to_folder(tabletxt, folder_name, sim_number, table_number, frequency, eta, cellsize)
+    plot_and_save(folder_name, table_number, sim_number, frequency, eta, cellsize)
+    phaseCo = getphase1(tablep, t_start, t_end, "mxCo", frequency)
+    avgS = tablep.loc[(tablep["t"] >= t_start) & (tablep["t"] <= t_end), "ampScoh"].mean()
+    maxS = tablep.loc[(tablep["t"] >= t_start) & (tablep["t"] <= t_end), "ampScoh"].max()
+    minS = tablep.loc[(tablep["t"] >= t_start) & (tablep["t"] <= t_end), "ampScoh"].min()
+    result_str = f"""{table_number} computed
+phaseCo = {phaseCo}
+avgS = {avgS}
+maxS = {maxS}, minS = {minS}
+"""
+    print(result_str)
+    result_file = open("./Full_adder_final.tables/sim" + sim_number + "/results.txt", "w")
+    result_file.write(result_str)
 
 
-def run_simulation(folder_name, frequency, eta, sensor_positions, width):
+def run_simulation(folder_name, frequency, eta, sensor_positions, width, cellsize, t_start, t_end):
     sim_file_in = open("./Full_adder_final.tables/sim_number_save.txt", "r")
     sim_number = sim_file_in.read()
-    wavelength = getwavelength(frequency, eta, sensor_positions, width)
+    wavelength = getwavelength(frequency, eta, sensor_positions, width, cellsize, 1e-9, 3e-9)
     print("wavelength =", wavelength)
-    thresholdOI = get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name)
-    print("thresholdOI =",thresholdOI)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 0)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 0)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 0)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 1)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 1)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 1)
-    save_data(folder_name, sim_number, eta, wavelength, frequency, thresholdOI)
+    print("velocity =", frequency * wavelength)
+    thresholdOI = get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name, cellsize)
+    print("thresholdOI =", thresholdOI)
+    file = open("./Full_adder_final.tables/sim"+sim_number+"/results.txt", "w")
+    res_str = f"""wavelength = {wavelength}
+velocity = {frequency * wavelength}
+thresholdOI = {thresholdOI}
+"""
+    file.write(res_str)
+    save_data(folder_name, sim_number, eta, wavelength, frequency, thresholdOI, cellsize)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 0, cellsize, t_start, t_end)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 0, cellsize, t_start, t_end)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 0, cellsize, t_start, t_end)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 1, cellsize, t_start, t_end)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 1, cellsize, t_start, t_end)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 1, cellsize, t_start, t_end)
     sim_number_increment(folder_name)
 
 
@@ -861,5 +922,4 @@ sensor_positions = [0, 30e-9, 60e-9]
 width = 40e-9
 
 
-run_simulation("Full_adder_final", 11e9, eta, sensor_positions, width)
-run_simulation("Full_adder_final", 10.5e9, eta, sensor_positions, width)
+run_simulation("Full_adder_final", 20e9, eta, sensor_positions, width, 1.5e-9, 2.3e-9, 4e-9)
