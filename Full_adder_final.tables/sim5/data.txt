@@ -11,8 +11,8 @@ alpha_0 := 0.004
 alpha_max := 0.75
 
 theta := 25.84*pi/180
-wavelength := 1.0129669176532304e-07
-frequency := 10000000000.0
+wavelength := 6.650348621541852e-08
+frequency := 15000000000.0
 width := 40e-9
 d1 := 6 * wavelength
 d2 := 16 * wavelength
@@ -29,15 +29,17 @@ deltax := -0.5 * width * sin(theta)
 deltay := -0.5 * width * cos(theta) + 0.5 * width
 deltaxabs := 0.5 * absorberwidth * cos(theta)
 deltayabs := 0.5 * absorberwidth * sin(theta)
+deltat := 5e-10
+t_switch := 5e-9
     
 cellsizex := 2.5e-9
 cellsizey := 2.5e-9
 xmaxsize := 2*x1+d5+d4+10*cellsizex
 ymaxsize := 2*h2 + 10*cellsizey
-setcellsize(cellsizex, cellsizey, 1e-9)
+setcellsize(2e-09, 2e-09, 1e-9)
 setgridsize(1536,768,1)
 
-thresholdOI := 0.008509071167
+thresholdOI := 0.0062186020350000005
 phaseX := 0.0
 phaseY :=0.0
 phaseCi := 0.0
@@ -186,7 +188,10 @@ myCi:= m.Comp(1).Region(3)
 mxI := m.Comp(0).Region(5)
 myI := m.Comp(1).Region(5)
 
-B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1), -eta * etaamp * B0 * cos(2*pi*frequency*t) * (2*heaviside(hypot(mxO.Average(), myO.Average()) - thresholdOI) - 1),0))
+//(1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))
+
+//B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t + pi*(1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))), -eta * etaamp * B0 * cos(2*pi*frequency*t + pi * (1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))),0))
+B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t+phaseI), -eta * etaamp * B0 * cos(2*pi*frequency*t+phaseI),0))
 
 TableAdd(m.Region(4))
 TableAdd(m.Region(7))
@@ -209,5 +214,14 @@ TableAddVar(hypot(mxCi.Average(), myCi.Average()), "ampCicoh", "")
 Tableautosave(1e-12)
 //Autosave(m, 1e-12)
 
-run(4e-9)
+
+runwhile(thresholdOI >= hypot(mxO.Average(), myO.Average()) && t < 4e-9)
+
+if thresholdOI <= hypot(mxO.Average(), myO.Average()) {
+	phaseI = pi
+	t_switch := t
+	
+	B_ext.SetRegion(5, vector(etaamp * B0 * sin(2*pi*frequency*t + pi*(1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))), -eta * etaamp * B0 * cos(2*pi*frequency*t + pi * (1/deltat * ((t - t_switch)*heaviside(t - t_switch) - (t - t_switch - deltat) * heaviside(t - t_switch - deltat)))),0))
+	run(4e-9 - t_switch)
+}else{}
     
