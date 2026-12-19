@@ -67,6 +67,7 @@ def getphases_columns(table, t_start, t_end, sensor_columns, frequency):
         phases.append(np.arctan2(-b, a))
     return phases
 
+
 def getphase1(table, t_start, t_end, sensor_column, frequency):
     t = table["t"].to_numpy()
     mask = (t >= t_start) & (t <= t_end)
@@ -81,6 +82,7 @@ def getphase1(table, t_start, t_end, sensor_column, frequency):
     signal = table[sensor_column].to_numpy()[mask]
     a, b, c = np.linalg.lstsq(matrix, signal, rcond=None)[0]
     return np.arctan2(-b, a)
+
 
 def get_wavelength(table, frequency, sensor_positions, sensor_columns, t_start, t_end):
     phases = np.array(getphases_columns(table, t_start, t_end, sensor_columns, frequency))
@@ -120,9 +122,9 @@ alpha_0 := 0.004
 alpha_max := 0.75
 delta_alpha := alpha_max - alpha_0
 
-cellsizex := 2.5e-9
-cellsizey := 2.5e-9
-absorber_width := 180e-9 / 4
+cellsizex := {cellsize}
+cellsizey := {cellsize}
+absorber_width := 120e-9 / 4
 sensor_width := 5e-9
 generator_w := 30e-9
 length := 512 * cellsizex / 2
@@ -202,7 +204,12 @@ run(3e-9)"""
     return table_p
 
 
-def compute_adder(name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi, cellsize):
+def compute_adder(name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi, cellsize, version):
+    runstr = ""
+    if version == "v1":
+        runstr = "//"
+    elif version == "v2":
+        runstr = ""
     script = f"""
 B0 := 4e-3
 Msat = 1.1e6
@@ -237,8 +244,8 @@ deltayabs := 0.5 * absorberwidth * sin(theta)
 deltat := 5e-10
 t_switch := 5e-9
     
-cellsizex := 2.5e-9
-cellsizey := 2.5e-9
+cellsizex := {cellsize}
+cellsizey := {cellsize}
 xmaxsize := 2*x1+d5+d4+10*cellsizex
 ymaxsize := 2*h2 + 10*cellsizey
 setcellsize({cellsize}, {cellsize}, 1e-9)
@@ -288,25 +295,33 @@ Absorber1o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-0.5*absorberwidth,
 Absorber2o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-1.5*absorberwidth,0,0)
 Absorber3o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-2.5*absorberwidth,0,0)
 Absorber4o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-3.5*absorberwidth,0,0)
-AbsorberO_geom := Absorber1o.Add(Absorber2o).Add(Absorber3o).Add(Absorber4o)
+Absorber5o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-4.5*absorberwidth,0,0)
+Absorber6o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-5.5*absorberwidth,0,0)
+AbsorberO_geom := Absorber1o.Add(Absorber2o).Add(Absorber3o).Add(Absorber4o).Add(Absorber5o).Add(Absorber6o)
 
 Absorber1s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-0.5*absorberwidth,0,0)
 Absorber2s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-1.5*absorberwidth,0,0)
 Absorber3s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-2.5*absorberwidth,0,0)
 Absorber4s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-3.5*absorberwidth,0,0)
-AbsorberS_geom := Absorber1s.Add(Absorber2s).Add(Absorber3s).Add(Absorber4s)
+Absorber5s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-4.5*absorberwidth,0,0)
+Absorber6s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-5.5*absorberwidth,0,0)
+AbsorberS_geom := Absorber1s.Add(Absorber2s).Add(Absorber3s).Add(Absorber4s).Add(Absorber5s).Add(Absorber6s)
 
 Absorber1co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+0.5*absorberwidth,0,0)
 Absorber2co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+1.5*absorberwidth,0,0)
 Absorber3co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+2.5*absorberwidth,0,0)
 Absorber4co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+3.5*absorberwidth,0,0)
-AbsorberCo_geom := Absorber1co.Add(Absorber2co).Add(Absorber3co).Add(Absorber4co)
+Absorber5co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+4.5*absorberwidth,0,0)
+Absorber6co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+5.5*absorberwidth,0,0)
+AbsorberCo_geom := Absorber1co.Add(Absorber2co).Add(Absorber3co).Add(Absorber4co).Add(Absorber5co).Add(Absorber6co)
 
 Absorber1i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+deltaxabs,-2*h2-deltay-deltayabs,0)
 Absorber2i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+3*deltaxabs,-2*h2-deltay-3*deltayabs,0)
 Absorber3i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+5*deltaxabs,-2*h2-deltay-5*deltayabs,0)
 Absorber4i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+7*deltaxabs,-2*h2-deltay-7*deltayabs,0)
-AbsorberI_geom := Absorber1i.Add(Absorber2i).Add(Absorber3i).Add(Absorber4i)
+Absorber5i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+9*deltaxabs,-2*h2-deltay-9*deltayabs,0)
+Absorber6i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+11*deltaxabs,-2*h2-deltay-11*deltayabs,0)
+AbsorberI_geom := Absorber1i.Add(Absorber2i).Add(Absorber3i).Add(Absorber4i).Add(Absorber5i).Add(Absorber6i)
 
 Absorber_geom := AbsorberS_geom.Add(AbsorberO_geom).Add(AbsorberCo_geom).Add(AbsorberI_geom)
 
@@ -315,46 +330,62 @@ geometry_full_adder := InnerWaveguideGeometry.Add(OuterWaveguideGeometry).Add(Ab
 SetGeom(geometry_full_adder)
 saveas(geom, "adder_geom")
 
-DefRegion(8, Absorber1o)
-DefRegion(9, Absorber2o)
-DefRegion(10, Absorber3o)
-DefRegion(11, Absorber4o)
+DefRegion(10, Absorber1o)
+DefRegion(11, Absorber2o)
+DefRegion(12, Absorber3o)
+DefRegion(13, Absorber4o)
+DefRegion(14, Absorber5o)
+DefRegion(15, Absorber6o)
 
-DefRegion(12, Absorber1s)
-DefRegion(13, Absorber2s)
-DefRegion(14, Absorber3s)
-DefRegion(15, Absorber4s)
+DefRegion(20, Absorber1s)
+DefRegion(21, Absorber2s)
+DefRegion(22, Absorber3s)
+DefRegion(23, Absorber4s)
+DefRegion(24, Absorber5s)
+DefRegion(25, Absorber6s)
 
-DefRegion(16, Absorber1co)
-DefRegion(17, Absorber2co)
-DefRegion(18, Absorber3co)
-DefRegion(19, Absorber4co)
+DefRegion(30, Absorber1co)
+DefRegion(31, Absorber2co)
+DefRegion(32, Absorber3co)
+DefRegion(33, Absorber4co)
+DefRegion(34, Absorber5co)
+DefRegion(35, Absorber6co)
 
-DefRegion(20, Absorber1i)
-DefRegion(21, Absorber2i)
-DefRegion(22, Absorber3i)
-DefRegion(23, Absorber4i)
+DefRegion(40, Absorber1i)
+DefRegion(41, Absorber2i)
+DefRegion(42, Absorber3i)
+DefRegion(43, Absorber4i)
+DefRegion(44, Absorber5i)
+DefRegion(45, Absorber6i)
 
 delta_alpha := alpha_max - alpha_0
-alpha.SetRegion(8, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(9, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(10, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
-alpha.SetRegion(11, alpha_max)
-
-alpha.SetRegion(12, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(13, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(14, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
+alpha.SetRegion(10, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(11, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(12, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(13, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(14, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
 alpha.SetRegion(15, alpha_max)
 
-alpha.SetRegion(16, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(17, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(18, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
-alpha.SetRegion(19, alpha_max)
+alpha.SetRegion(20, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(21, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(22, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(23, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(24, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
+alpha.SetRegion(25, alpha_max)
 
-alpha.SetRegion(20, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(21, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(22, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
-alpha.SetRegion(23, alpha_max)
+alpha.SetRegion(30, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(31, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(32, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(33, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(34, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
+alpha.SetRegion(35, alpha_max)
+
+alpha.SetRegion(40, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(41, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(42, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(43, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(44, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
+alpha.SetRegion(45, alpha_max)
 
 m = uniform(0,0,1)
 relax()
@@ -419,6 +450,7 @@ TableAddVar(hypot(mxCi.Average(), myCi.Average()), "ampCicoh", "")
 Tableautosave(1e-12)
 //Autosave(m, 1e-12)
 
+{runstr}run(2e-9)
 
 runwhile(thresholdOI >= hypot(mxO.Average(), myO.Average()) && t < 4e-9)
 
@@ -471,12 +503,12 @@ def plot_and_save(out_folder, table_number, sim_number, frequency, eta, cellsize
     plt.figure()
 
     nanosecond = 1e-9
-    plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeO"], label="O")
-    plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeS"], label="Sum")
-    plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeX"], label="X")
-    plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeY"], label="Y")
-    plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeI"], label="I")
-    plt.plot(table_adder["t"] / nanosecond, table_adder["amplitudeCi"], label="Carry-In")
+    plt.plot(table_adder["t"] / nanosecond, table_adder["ampOcoh"], label="O")
+    plt.plot(table_adder["t"] / nanosecond, table_adder["ampScoh"], label="Sum")
+    plt.plot(table_adder["t"] / nanosecond, table_adder["ampXcoh"], label="X")
+    plt.plot(table_adder["t"] / nanosecond, table_adder["ampYcoh"], label="Y")
+    plt.plot(table_adder["t"] / nanosecond, table_adder["ampIcoh"], label="I")
+    plt.plot(table_adder["t"] / nanosecond, table_adder["ampCicoh"], label="Carry-In")
 
     plt.xlabel("Time (ns)")
     plt.ylabel("Amplitude")
@@ -485,7 +517,12 @@ def plot_and_save(out_folder, table_number, sim_number, frequency, eta, cellsize
     plt.savefig(output_path_fig(out_folder, table_number, sim_number, frequency, eta, cellsize), dpi=300, bbox_inches="tight")
 
 
-def save_data(folder_name, sim_number, eta, wavelength, frequency, thresholdOI, cellsize):
+def save_data(folder_name, sim_number, eta, wavelength, frequency, thresholdOI, cellsize, version):
+    runstr = ""
+    if version == "v1":
+        runstr = "//"
+    elif version == "v2":
+        runstr = ""
     data = f"""
 B0 := 4e-3
 Msat = 1.1e6
@@ -520,8 +557,8 @@ deltayabs := 0.5 * absorberwidth * sin(theta)
 deltat := 5e-10
 t_switch := 5e-9
     
-cellsizex := 2.5e-9
-cellsizey := 2.5e-9
+cellsizex := {cellsize}
+cellsizey := {cellsize}
 xmaxsize := 2*x1+d5+d4+10*cellsizex
 ymaxsize := 2*h2 + 10*cellsizey
 setcellsize({cellsize}, {cellsize}, 1e-9)
@@ -571,25 +608,33 @@ Absorber1o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-0.5*absorberwidth,
 Absorber2o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-1.5*absorberwidth,0,0)
 Absorber3o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-2.5*absorberwidth,0,0)
 Absorber4o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-3.5*absorberwidth,0,0)
-AbsorberO_geom := Absorber1o.Add(Absorber2o).Add(Absorber3o).Add(Absorber4o)
+Absorber5o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-4.5*absorberwidth,0,0)
+Absorber6o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-5.5*absorberwidth,0,0)
+AbsorberO_geom := Absorber1o.Add(Absorber2o).Add(Absorber3o).Add(Absorber4o).Add(Absorber5o).Add(Absorber6o)
 
 Absorber1s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-0.5*absorberwidth,0,0)
 Absorber2s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-1.5*absorberwidth,0,0)
 Absorber3s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-2.5*absorberwidth,0,0)
 Absorber4s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-3.5*absorberwidth,0,0)
-AbsorberS_geom := Absorber1s.Add(Absorber2s).Add(Absorber3s).Add(Absorber4s)
+Absorber5s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-4.5*absorberwidth,0,0)
+Absorber6s:= rect(absorberwidth,width).transl(-d5-2*x2-deltax-5.5*absorberwidth,0,0)
+AbsorberS_geom := Absorber1s.Add(Absorber2s).Add(Absorber3s).Add(Absorber4s).Add(Absorber5s).Add(Absorber6s)
 
 Absorber1co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+0.5*absorberwidth,0,0)
 Absorber2co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+1.5*absorberwidth,0,0)
 Absorber3co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+2.5*absorberwidth,0,0)
 Absorber4co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+3.5*absorberwidth,0,0)
-AbsorberCo_geom := Absorber1co.Add(Absorber2co).Add(Absorber3co).Add(Absorber4co)
+Absorber5co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+4.5*absorberwidth,0,0)
+Absorber6co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+5.5*absorberwidth,0,0)
+AbsorberCo_geom := Absorber1co.Add(Absorber2co).Add(Absorber3co).Add(Absorber4co).Add(Absorber5co).Add(Absorber6co)
 
 Absorber1i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+deltaxabs,-2*h2-deltay-deltayabs,0)
 Absorber2i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+3*deltaxabs,-2*h2-deltay-3*deltayabs,0)
 Absorber3i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+5*deltaxabs,-2*h2-deltay-5*deltayabs,0)
 Absorber4i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+7*deltaxabs,-2*h2-deltay-7*deltayabs,0)
-AbsorberI_geom := Absorber1i.Add(Absorber2i).Add(Absorber3i).Add(Absorber4i)
+Absorber5i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+9*deltaxabs,-2*h2-deltay-9*deltayabs,0)
+Absorber6i:= rect(absorberwidth, width).RotZ(-theta).transl(-deltax+11*deltaxabs,-2*h2-deltay-11*deltayabs,0)
+AbsorberI_geom := Absorber1i.Add(Absorber2i).Add(Absorber3i).Add(Absorber4i).Add(Absorber5i).Add(Absorber6i)
 
 Absorber_geom := AbsorberS_geom.Add(AbsorberO_geom).Add(AbsorberCo_geom).Add(AbsorberI_geom)
 
@@ -598,46 +643,62 @@ geometry_full_adder := InnerWaveguideGeometry.Add(OuterWaveguideGeometry).Add(Ab
 SetGeom(geometry_full_adder)
 saveas(geom, "adder_geom")
 
-DefRegion(8, Absorber1o)
-DefRegion(9, Absorber2o)
-DefRegion(10, Absorber3o)
-DefRegion(11, Absorber4o)
+DefRegion(10, Absorber1o)
+DefRegion(11, Absorber2o)
+DefRegion(12, Absorber3o)
+DefRegion(13, Absorber4o)
+DefRegion(14, Absorber5o)
+DefRegion(15, Absorber6o)
 
-DefRegion(12, Absorber1s)
-DefRegion(13, Absorber2s)
-DefRegion(14, Absorber3s)
-DefRegion(15, Absorber4s)
+DefRegion(20, Absorber1s)
+DefRegion(21, Absorber2s)
+DefRegion(22, Absorber3s)
+DefRegion(23, Absorber4s)
+DefRegion(24, Absorber5s)
+DefRegion(25, Absorber6s)
 
-DefRegion(16, Absorber1co)
-DefRegion(17, Absorber2co)
-DefRegion(18, Absorber3co)
-DefRegion(19, Absorber4co)
+DefRegion(30, Absorber1co)
+DefRegion(31, Absorber2co)
+DefRegion(32, Absorber3co)
+DefRegion(33, Absorber4co)
+DefRegion(34, Absorber5co)
+DefRegion(35, Absorber6co)
 
-DefRegion(20, Absorber1i)
-DefRegion(21, Absorber2i)
-DefRegion(22, Absorber3i)
-DefRegion(23, Absorber4i)
+DefRegion(40, Absorber1i)
+DefRegion(41, Absorber2i)
+DefRegion(42, Absorber3i)
+DefRegion(43, Absorber4i)
+DefRegion(44, Absorber5i)
+DefRegion(45, Absorber6i)
 
 delta_alpha := alpha_max - alpha_0
-alpha.SetRegion(8, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(9, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(10, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
-alpha.SetRegion(11, alpha_max)
-
-alpha.SetRegion(12, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(13, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(14, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
+alpha.SetRegion(10, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(11, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(12, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(13, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(14, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
 alpha.SetRegion(15, alpha_max)
 
-alpha.SetRegion(16, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(17, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(18, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
-alpha.SetRegion(19, alpha_max)
+alpha.SetRegion(20, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(21, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(22, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(23, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(24, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
+alpha.SetRegion(25, alpha_max)
 
-alpha.SetRegion(20, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(21, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(22, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
-alpha.SetRegion(23, alpha_max)
+alpha.SetRegion(30, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(31, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(32, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(33, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(34, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
+alpha.SetRegion(35, alpha_max)
+
+alpha.SetRegion(40, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(41, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(42, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(43, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(44, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
+alpha.SetRegion(45, alpha_max)
 
 m = uniform(0,0,1)
 relax()
@@ -702,6 +763,7 @@ TableAddVar(hypot(mxCi.Average(), myCi.Average()), "ampCicoh", "")
 Tableautosave(1e-12)
 //Autosave(m, 1e-12)
 
+{runstr}run(2e-9)
 
 runwhile(thresholdOI >= hypot(mxO.Average(), myO.Average()) && t < 4e-9)
 
@@ -788,13 +850,17 @@ Absorber1o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-0.5*absorberwidth,
 Absorber2o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-1.5*absorberwidth,0,0)
 Absorber3o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-2.5*absorberwidth,0,0)
 Absorber4o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-3.5*absorberwidth,0,0)
-AbsorberO_geom := Absorber1o.Add(Absorber2o).Add(Absorber3o).Add(Absorber4o)
+Absorber5o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-4.5*absorberwidth,0,0)
+Absorber6o:= rect(absorberwidth,width).transl(-d5-2*x1-deltax-5.5*absorberwidth,0,0)
+AbsorberO_geom := Absorber1o.Add(Absorber2o).Add(Absorber3o).Add(Absorber4o).Add(Absorber5o).Add(Absorber6o)
 
 Absorber1co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+0.5*absorberwidth,0,0)
 Absorber2co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+1.5*absorberwidth,0,0)
 Absorber3co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+2.5*absorberwidth,0,0)
 Absorber4co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+3.5*absorberwidth,0,0)
-AbsorberCo_geom := Absorber1co.Add(Absorber2co).Add(Absorber3co).Add(Absorber4co)
+Absorber5co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+4.5*absorberwidth,0,0)
+Absorber6co:= rect(absorberwidth,width).transl(d4+d3+2*x1+deltax+5.5*absorberwidth,0,0)
+AbsorberCo_geom := Absorber1co.Add(Absorber2co).Add(Absorber3co).Add(Absorber4co).Add(Absorber5co).Add(Absorber6co)
 Absorber_geom := AbsorberO_geom.Add(AbsorberCo_geom)
 
 geometry_inner_xor := Inner_xor_geom.Add(AbsorberO_geom).Add(AbsorberCo_geom)
@@ -806,22 +872,30 @@ DefRegion(8, Absorber1o)
 DefRegion(9, Absorber2o)
 DefRegion(10, Absorber3o)
 DefRegion(11, Absorber4o)
+DefRegion(12, Absorber5o)
+DefRegion(13, Absorber6o)
 
 DefRegion(16, Absorber1co)
 DefRegion(17, Absorber2co)
 DefRegion(18, Absorber3co)
 DefRegion(19, Absorber4co)
+DefRegion(20, Absorber5co)
+DefRegion(21, Absorber6co)
 
 delta_alpha := alpha_max - alpha_0
-alpha.SetRegion(8, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(9, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(10, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
-alpha.SetRegion(11, alpha_max)
+alpha.SetRegion(8, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(9, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(10, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(11, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(12, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
+alpha.SetRegion(13, alpha_max)
 
-alpha.SetRegion(16, alpha_0 + (alpha_max - alpha_0) * Pow(0.25,2))
-alpha.SetRegion(17, alpha_0 + (alpha_max - alpha_0) * Pow(0.5,2))
-alpha.SetRegion(18, alpha_0 + (alpha_max - alpha_0) * Pow(0.75,2))
-alpha.SetRegion(19, alpha_max)
+alpha.SetRegion(16, alpha_0 + (alpha_max - alpha_0) * Pow(1/6,2))
+alpha.SetRegion(17, alpha_0 + (alpha_max - alpha_0) * Pow(2/6,2))
+alpha.SetRegion(18, alpha_0 + (alpha_max - alpha_0) * Pow(3/6,2))
+alpha.SetRegion(19, alpha_0 + (alpha_max - alpha_0) * Pow(4/6,2))
+alpha.SetRegion(20, alpha_0 + (alpha_max - alpha_0) * Pow(5/6,2))
+alpha.SetRegion(21, alpha_max)
 
 m = uniform(0,0,1)
 relax()
@@ -846,7 +920,7 @@ TableAddVar(sqrt((Sum(Mul(mxO,mxO)) + Sum(Mul(myO,myO)))/sensorsize),"amplitudeO
 Tableautosave(1e-12)
 //Autosave(m, 1e-12)
 
-run(2e-9)
+run(3e-9)
     """
     table_pandas, table_text = run_mumax3(script, name, verbose=False)
 
@@ -857,34 +931,24 @@ def get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name, cellsiz
     name = "inner_xor"
     table_00_pandas, table_00_text = compute_inner_xor(wavelength, frequency, eta, name, 0, 0, cellsize)
     table_10_pandas, table_10_text = compute_inner_xor(wavelength, frequency, eta, name, 1, 0, cellsize)
-    maximum = table_00_pandas["ampOcoh"].max()
-    minimum = table_10_pandas["ampOcoh"].max()
+    maximum = table_00_pandas.loc[(table_00_pandas["t"] >= 2e-9), "ampOcoh"].max()
+    minimum = table_10_pandas.loc[(table_10_pandas["t"] >= 2e-9), "ampOcoh"].max()
     threshold = 0.5 * (maximum + minimum)
     write_table_to_folder(table_00_text, folder_name, sim_number, "00xor", frequency, eta, cellsize)
     write_table_to_folder(table_10_text, folder_name, sim_number, "10xor", frequency, eta, cellsize)
     return threshold
 
 
-def compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, inX, inY, inCi, cellsize, t_start, t_end):
-    tablep, tabletxt = compute_adder(folder_name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi, cellsize)
+def compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, inX, inY, inCi, cellsize, version):
+    tablep, tabletxt = compute_adder(folder_name, frequency, wavelength, eta, thresholdOI, inX, inY, inCi, cellsize, version)
     table_number = str(inX) + str(inY) + str(inCi)
     write_table_to_folder(tabletxt, folder_name, sim_number, table_number, frequency, eta, cellsize)
     plot_and_save(folder_name, table_number, sim_number, frequency, eta, cellsize)
-    phaseCo = getphase1(tablep, t_start, t_end, "mxCo", frequency)
-    avgS = tablep.loc[(tablep["t"] >= t_start) & (tablep["t"] <= t_end), "ampScoh"].mean()
-    maxS = tablep.loc[(tablep["t"] >= t_start) & (tablep["t"] <= t_end), "ampScoh"].max()
-    minS = tablep.loc[(tablep["t"] >= t_start) & (tablep["t"] <= t_end), "ampScoh"].min()
-    result_str = f"""{table_number} computed
-phaseCo = {phaseCo}
-avgS = {avgS}
-maxS = {maxS}, minS = {minS}
-"""
-    print(result_str)
-    result_file = open("./Full_adder_final.tables/sim" + sim_number + "/results.txt", "w")
-    result_file.write(result_str)
+    print("computed"+table_number)
 
 
-def run_simulation(folder_name, frequency, eta, sensor_positions, width, cellsize, t_start, t_end):
+def run_simulation(folder_name, frequency, eta, sensor_positions, width, cellsize, t_start, t_end, version):
+    print("start")
     sim_file_in = open("./Full_adder_final.tables/sim_number_save.txt", "r")
     sim_number = sim_file_in.read()
     wavelength = getwavelength(frequency, eta, sensor_positions, width, cellsize, 1e-9, 3e-9)
@@ -892,19 +956,14 @@ def run_simulation(folder_name, frequency, eta, sensor_positions, width, cellsiz
     print("velocity =", frequency * wavelength)
     thresholdOI = get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name, cellsize)
     print("thresholdOI =", thresholdOI)
-    file = open("./Full_adder_final.tables/sim"+sim_number+"/results.txt", "w")
-    res_str = f"""wavelength = {wavelength}
-velocity = {frequency * wavelength}
-thresholdOI = {thresholdOI}
-"""
-    file.write(res_str)
-    save_data(folder_name, sim_number, eta, wavelength, frequency, thresholdOI, cellsize)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 0, cellsize, t_start, t_end)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 0, cellsize, t_start, t_end)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 0, cellsize, t_start, t_end)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 1, cellsize, t_start, t_end)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 1, cellsize, t_start, t_end)
-    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 1, cellsize, t_start, t_end)
+    save_data(folder_name, sim_number, eta, wavelength, frequency, thresholdOI, cellsize, version)
+    #compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 0, cellsize, version)
+    #compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 0, cellsize, version)
+    #compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 0, cellsize, version)
+    #compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 1, cellsize, version)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 1, cellsize, version)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 1, cellsize, version)
+    get_results(sim_number, frequency, wavelength, eta, cellsize, sensor_positions, width, t_start, t_end, thresholdOI, version)
     sim_number_increment(folder_name)
 
 
@@ -916,10 +975,160 @@ def sim_number_increment(folder_name):
     out_sim_file.write(str(sim_number_int + 1))
 
 
+def get_results(sim_num, frequency, wavelength, eta, cellsize, sensor_positions, width, t_start, t_end, thresholdOI, version):
+    result_f = open(f"./Full_adder_final.tables/sim{sim_num}/results.txt", "w")
+    table_in000 = read_mumax3_table(
+        f"./Full_adder_final.tables/sim{sim_num}/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_cs{cellsize / 1e-9:.2f}nm_000.txt")
+    pCo000 = getphase1(table_in000, t_start, t_end, "mxCo", frequency)
+    table_in100 = read_mumax3_table(
+        f"./Full_adder_final.tables/sim{sim_num}/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_cs{cellsize / 1e-9:.2f}nm_100.txt")
+    pCo100 = getphase1(table_in100, t_start, t_end, "mxCo", frequency)
+    table_in110 = read_mumax3_table(
+        f"./Full_adder_final.tables/sim{sim_num}/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_cs{cellsize / 1e-9:.2f}nm_110.txt")
+    pCo110 = getphase1(table_in110, t_start, t_end, "mxCo", frequency)
+    table_in001 = read_mumax3_table(
+        f"./Full_adder_final.tables/sim{sim_num}/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_cs{cellsize / 1e-9:.2f}nm_001.txt")
+    pCo001 = getphase1(table_in001, t_start, t_end, "mxCo", frequency)
+    table_in101 = read_mumax3_table(
+        f"./Full_adder_final.tables/sim{sim_num}/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_cs{cellsize / 1e-9:.2f}nm_101.txt")
+    pCo101 = getphase1(table_in101, t_start, t_end, "mxCo", frequency)
+    table_in111 = read_mumax3_table(
+        f"./Full_adder_final.tables/sim{sim_num}/table_{frequency / 1e9:.2f}GHz_eta{eta:.2f}_cs{cellsize / 1e-9:.2f}nm_111.txt")
+    pCo111 = getphase1(table_in111, t_start, t_end, "mxCo", frequency)
+    avgS000 = table_in000.loc[(table_in000["t"] >= t_start) & (table_in000["t"] <= t_end), "ampScoh"].mean()
+    avgS100 = table_in100.loc[(table_in100["t"] >= t_start) & (table_in100["t"] <= t_end), "ampScoh"].mean()
+    avgS110 = table_in110.loc[(table_in110["t"] >= t_start) & (table_in110["t"] <= t_end), "ampScoh"].mean()
+    avgS001 = table_in001.loc[(table_in001["t"] >= t_start) & (table_in001["t"] <= t_end), "ampScoh"].mean()
+    avgS101 = table_in101.loc[(table_in101["t"] >= t_start) & (table_in101["t"] <= t_end), "ampScoh"].mean()
+    avgS111 = table_in111.loc[(table_in111["t"] >= t_start) & (table_in111["t"] <= t_end), "ampScoh"].mean()
+
+    minS000 = table_in000.loc[(table_in000["t"] >= t_start) & (table_in000["t"] <= t_end), "ampScoh"].min()
+    minS100 = table_in100.loc[(table_in100["t"] >= t_start) & (table_in100["t"] <= t_end), "ampScoh"].min()
+    minS110 = table_in110.loc[(table_in110["t"] >= t_start) & (table_in110["t"] <= t_end), "ampScoh"].min()
+    minS001 = table_in001.loc[(table_in001["t"] >= t_start) & (table_in001["t"] <= t_end), "ampScoh"].min()
+    minS101 = table_in101.loc[(table_in101["t"] >= t_start) & (table_in101["t"] <= t_end), "ampScoh"].min()
+    minS111 = table_in111.loc[(table_in111["t"] >= t_start) & (table_in111["t"] <= t_end), "ampScoh"].min()
+
+    maxS000 = table_in000.loc[(table_in000["t"] >= t_start) & (table_in000["t"] <= t_end), "ampScoh"].max()
+    maxS100 = table_in100.loc[(table_in100["t"] >= t_start) & (table_in100["t"] <= t_end), "ampScoh"].max()
+    maxS110 = table_in110.loc[(table_in110["t"] >= t_start) & (table_in110["t"] <= t_end), "ampScoh"].max()
+    maxS001 = table_in001.loc[(table_in001["t"] >= t_start) & (table_in001["t"] <= t_end), "ampScoh"].max()
+    maxS101 = table_in101.loc[(table_in101["t"] >= t_start) & (table_in101["t"] <= t_end), "ampScoh"].max()
+    maxS111 = table_in111.loc[(table_in111["t"] >= t_start) & (table_in111["t"] <= t_end), "ampScoh"].max()
+
+    ifSworks = if_sum_works(avgS000, avgS100, avgS110, avgS001, avgS101, avgS111)
+    ifCworks = if_Co_works(pCo000, pCo100, pCo110, pCo001, pCo101, pCo111)
+
+    result_string = f"""Simulation {sim_num}   {version}
+
+frequency = {frequency / 1e9:.2f}e9
+cellsize = {cellsize / 1e-9}e-9
+width = {width}
+eta = {eta}
+t_start = {t_start}, t_end = {t_end}
+sensor_positions = {sensor_positions}
+
+wavelength = {wavelength}
+velocity = {frequency * wavelength}
+thresholdOI = {thresholdOI}
+
+000 computed
+phaseCo = {pCo000}
+avgS = {avgS000}
+maxS = {maxS000}, minS = {minS000}
+
+100 computed
+phaseCo = {pCo100}
+avgS = {avgS100}
+maxS = {maxS100}, minS = {minS100}
+
+110 computed
+phaseCo = {pCo110}
+avgS = {avgS110}
+maxS = {maxS110}, minS = {minS110}
+
+001 computed
+phaseCo = {pCo001}
+avgS = {avgS001}
+maxS = {maxS001}, minS = {minS001}
+
+101 computed
+phaseCo = {pCo101}
+avgS = {avgS101}
+maxS = {maxS101}, minS = {minS101}
+
+111 computed
+phaseCo = {pCo111}
+avgS = {avgS111}
+maxS = {maxS111}, minS = {minS111}
+
+does Sum work?: {ifSworks}
+does Carry-out work?: {ifCworks}
+    """
+    result_f.write(result_string)
+
+
+def if_sum_works(ampS000, ampS100, ampS110, ampS001, ampS101, ampS111):
+    # S high = 1
+    # S low  = 0
+    S_low = [ampS000, ampS110, ampS101]
+    S_high =[ampS100, ampS001, ampS111]
+    works_1 = True
+    for s in S_low:
+        for t in S_high:
+            if t < s:
+                works_1 = False
+                break
+
+    works_2 = True
+    for s in S_low:
+        for t in S_high:
+            if t > s:
+                works_2 = False
+                break
+
+    return works_1 or works_2
+
+
+def if_Co_works(pC000, pC100, pC110, pC001, pC101, pC111):
+    tableC = [pC000, pC100, pC110, pC001, pC101, pC111]
+    tableC.sort()
+
+    #0 should have a higher phase than 1
+
+    C_is_0 = [pC000, pC100, pC001]
+    table_res = []
+    for c in tableC:
+        is_0 = False
+        for d in C_is_0:
+            if c == d:
+                is_0 = True
+                break
+        if is_0:
+            table_res.append(0)
+        else:
+            table_res.append(1)
+
+    count_0 = 0
+    count_1 = 0
+    works = False
+    for f in range(0, 5):
+        if table_res[f] == table_res[f+1]:
+            if table_res[f] == 0:
+                count_0 += 1
+            if table_res[f] == 1:
+                count_1 += 1
+    if count_0 == 2 or count_1 == 2:
+        works = True
+
+    return works
+
+
 eta = 1
-sensor_positions = [0, 30e-9, 60e-9]
+sensor_positions = [0, 15e-9, 30e-9]
 #deltax < lambda/2
 width = 40e-9
 
+run_simulation("Full_adder_final", 12.5e9, eta, sensor_positions, width, 2e-9, 3.5e-9, 4e-9, "v2")
 
-run_simulation("Full_adder_final", 20e9, eta, sensor_positions, width, 1.5e-9, 2.3e-9, 4e-9)
+#v2 waits for 2ns before turning on threshold detection
