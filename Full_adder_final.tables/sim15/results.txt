@@ -1,7 +1,7 @@
-Simulation 15
+Simulation 15	v1
     
-frequency = 9.00
-cellsize = 3e-09
+frequency = 9.00e9
+cellsize = 3.0e-9
 width = 4e-08
 eta = 1
 t_start = 3.5e-09, t_end = 4e-09
@@ -40,4 +40,6 @@ maxS = 0.0021485998, minS = 0.0015675136
 phaseCo = 1.8770413284163074
 avgS = 0.0029490561962075843
 maxS = 0.005781135, minS = 0.0011219104
-    
+
+does Sum work?: False
+does Carry-out work?: True
