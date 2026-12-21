@@ -16,3 +16,18 @@ inputs		S		C
 111			1		1
 
 od 1 do 9 włącznie od 14 do 16
+sim 13 do wyrzucenia (złe okna pomiarowe na wavelength)
+tak samo sim 12
+
+v2:
+20GHz
+16GHz
+12.25GHz
+14GHz
+12.5GHz
+
+
+chcę jeszcze zbadać: 9GHz, 10GHz, 11GHz ,11.5GHz, 12GHz, 13GHz, 15GHz, 20GHz, 25GHz
+
+frequency 20e9 --- wavelength = 5.2617967022940724e-08
+frequency 15e9 --- wavelength = 6.561661230516542e-08
