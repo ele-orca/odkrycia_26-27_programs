@@ -957,10 +957,10 @@ def run_simulation(folder_name, frequency, eta, sensor_positions, width, cellsiz
     thresholdOI = get_thresholdOI(wavelength, frequency, eta, sim_number, folder_name, cellsize)
     print("thresholdOI =", thresholdOI)
     save_data(folder_name, sim_number, eta, wavelength, frequency, thresholdOI, cellsize, version)
-    #compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 0, cellsize, version)
-    #compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 0, cellsize, version)
-    #compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 0, cellsize, version)
-    #compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 1, cellsize, version)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 0, cellsize, version)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 0, cellsize, version)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 0, cellsize, version)
+    compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 0, 0, 1, cellsize, version)
     compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 0, 1, cellsize, version)
     compute_table(folder_name, sim_number, frequency, wavelength, eta, thresholdOI, 1, 1, 1, cellsize, version)
     get_results(sim_number, frequency, wavelength, eta, cellsize, sensor_positions, width, t_start, t_end, thresholdOI, version)
@@ -1129,6 +1129,6 @@ sensor_positions = [0, 15e-9, 30e-9]
 #deltax < lambda/2
 width = 40e-9
 
-run_simulation("Full_adder_final", 12.5e9, eta, sensor_positions, width, 2e-9, 3.5e-9, 4e-9, "v2")
-
+#run_simulation("Full_adder_final", 16e9, eta, sensor_positions, width, 2e-9, 3.5e-9, 4e-9, "v2")
+get_results(16, 25e9, 4.543467232761511e-08, 1, 1.5e-9, [0,15e-9, 30e-9], 40e-9, 3.5e-9,4e-9, 0.0008297771725, "v2")
 #v2 waits for 2ns before turning on threshold detection

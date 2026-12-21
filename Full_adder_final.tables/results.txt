@@ -178,3 +178,63 @@ thresholdOI = 0.00955630249
 
 does Sum work?: False										-
 does Carry-out work?: True									+
+
+Simulation 16:
+
+frequency = 25.00e9
+cellsize = 1.5e-9
+width = 4e-08
+eta = 1
+wavelength = 4.543467232761511e-08
+thresholdOI = 0.0008297771725
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 17:
+
+frequency = 12.50e9
+cellsize = 2.5e-9
+width = 4e-08
+eta = 1
+wavelength = 7.75222339990704e-08
+thresholdOI = 0.001792942865
+
+does Sum work?: False
+does Carry-out work?: True
+
+Simulation 18:
+
+frequency = 14.00e9
+cellsize = 2.0e-9
+width = 4e-08
+eta = 1
+wavelength = 7.01108621496558e-08
+thresholdOI = 0.008484395030000001
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 19:
+
+frequency = 12.25e9
+cellsize = 2.5e-9
+width = 4e-08
+eta = 1
+wavelength = 7.992499317045896e-08
+thresholdOI = 0.002161533235
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 20:
+
+frequency = 16.00e9
+cellsize = 2.0e-9
+width = 4e-08
+eta = 1
+wavelength = 6.223315103899298e-08
+thresholdOI = 0.0054485204
+
+does Sum work?: True
+does Carry-out work?: True

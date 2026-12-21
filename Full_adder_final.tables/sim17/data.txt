@@ -11,7 +11,7 @@ alpha_0 := 0.004
 alpha_max := 0.75
 
 theta := 25.84*pi/180
-wavelength := 7.88409945873976e-08
+wavelength := 7.75222339990704e-08
 frequency := 12500000000.0
 width := 40e-9
 d1 := 6 * wavelength
@@ -32,14 +32,14 @@ deltayabs := 0.5 * absorberwidth * sin(theta)
 deltat := 5e-10
 t_switch := 5e-9
     
-cellsizex := 2e-09
-cellsizey := 2e-09
+cellsizex := 2.5e-09
+cellsizey := 2.5e-09
 xmaxsize := 2*x1+d5+d4+10*cellsizex
 ymaxsize := 2*h2 + 10*cellsizey
-setcellsize(2e-09, 2e-09, 1e-9)
+setcellsize(2.5e-09, 2.5e-09, 1e-9)
 setgridsize(1536,768,1)
 
-thresholdOI := 0.0019489124429999999
+thresholdOI := 0.001792942865
 phaseX := 0.0
 phaseY :=0.0
 phaseCi := 0.0
