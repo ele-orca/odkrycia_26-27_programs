@@ -1,0 +1,114 @@
+Simulation 18:
+
+frequency = 14.00e9
+cellsize = 2.0e-9
+width = 4e-08
+eta = 1
+t_start = 3.5e-09, t_end = 4e-09
+sensor_positions = [0, 1.5e-08, 3e-08]
+
+wavelength = 7.01108621496558e-08
+velocity = 981.5520700951811
+thresholdOI = 0.008484395030000001
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 19:
+
+frequency = 12.25e9
+cellsize = 2.5e-9
+width = 4e-08
+eta = 1
+wavelength = 7.992499317045896e-08
+thresholdOI = 0.002161533235
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 20:
+
+frequency = 16.00e9
+cellsize = 2.0e-9
+width = 4e-08
+eta = 1
+wavelength = 6.223315103899298e-08
+thresholdOI = 0.0054485204
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 21:
+
+frequency = 9.00e9
+cellsize = 3.0e-9
+width = 4e-08
+eta = 1
+t_start = 3.5e-09, t_end = 4e-09
+sensor_positions = [0, 4.444444444444445e-08, 8.88888888888889e-08]
+
+wavelength = 1.1542674605714306e-07
+velocity = 1038.8407145142876
+thresholdOI = 0.009076418705
+
+does Sum work?: False	(the change in phase on I hasn't reached S in 2ns in some cases, because the FA is too big (same in sim22))
+does Carry-out work?: True
+
+Simulation 22:
+
+Simulation 23:
+
+Simulation 24:
+
+frequency = 11.50e9
+cellsize = 2.0e-9
+width = 4e-08
+eta = 1
+wavelength = 8.408313055602109e-08
+thresholdOI = 0.00367549282
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 25:
+
+frequency = 12.00e9
+cellsize = 2.0e-9
+width = 4e-08
+wavelength = 7.962423196422339e-08
+thresholdOI = 0.003350740825
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 26:
+
+frequency = 13.00e9
+cellsize = 2.0e-9
+width = 4e-08
+eta = 1
+wavelength = 7.366289447758137e-08
+thresholdOI = 0.0064492734849999995
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 27:
+
+frequency = 15.00e9
+cellsize = 2.0e-9
+width = 4e-08
+eta = 1
+wavelength = 6.694881934409836e-08
+thresholdOI = 0.004507734425
+
+does Sum work?: True
+does Carry-out work?: True
+
+Simulation 28:
+
+Simulation 29:
+
+Simulation 30:
+
+Simulation 31:

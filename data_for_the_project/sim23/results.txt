@@ -1,0 +1,46 @@
+Simulation 23   v2
+
+frequency = 11.00e9
+cellsize = 2.0e-9
+width = 4e-08
+eta = 1
+t_start = 3.5e-09, t_end = 4e-09
+sensor_positions = [0, 3.636363636363636e-08, 7.272727272727273e-08]
+
+wavelength = 8.771009887477796e-08
+velocity = 964.8110876225575
+thresholdOI = 0.0047052049050000004
+
+000 computed
+phaseCo = 0.8862621838561293
+avgS = 0.005382834343752496
+maxS = 0.008826088, minS = 0.00049728906
+
+100 computed
+phaseCo = 0.8527505080940605
+avgS = 0.007392632427
+maxS = 0.008173157, minS = 0.0066450136
+
+110 computed
+phaseCo = -1.9627934284186224
+avgS = 0.0053870356956686625
+maxS = 0.008841342, minS = 0.0005197193
+
+001 computed
+phaseCo = 1.1817388107600517
+avgS = 0.004779065165668663
+maxS = 0.0064222114, minS = 0.0032359725
+
+101 computed
+phaseCo = -2.346454817293589
+avgS = 0.0026865557510000002
+maxS = 0.0027998118, minS = 0.0025960007
+
+111 computed
+phaseCo = -2.2486028253832067
+avgS = 0.004776683250499002
+maxS = 0.0064426474, minS = 0.0032067036
+
+does Sum work?: False
+does Carry-out work?: True
+    
